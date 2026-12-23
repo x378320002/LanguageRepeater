@@ -3,6 +3,7 @@ package com.language.repeater.playvideo
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.pm.ActivityInfo
+import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
@@ -22,7 +23,7 @@ import androidx.navigation3.runtime.NavKey
  *
  * 本身不摆放任何控件，只做两件事：
  * 1. 按「是否全屏」与窗口实际方向选择一套布局；
- * 2. 把全屏状态落到 Activity 上——请求屏幕方向、控制系统栏可见性、接管返回键。
+ * 2. 把全屏状态落到 Activity 上——请求屏幕方向、控制系统栏可见性、接管返回键、保持屏幕常亮。
  *
  * 方向与系统栏是 Activity 级别的副作用，集中在这里做，各套布局只关心自己的排布。
  */
@@ -58,10 +59,16 @@ fun PlayVideoScreen(
     }
   }
 
-  // 离开播放页时把方向与系统栏交还系统，避免设置页等页面继承全屏状态。
+  // 播放页期间保持屏幕常亮；离开时把屏幕常亮、方向与系统栏一并交还系统，
+  // 避免设置页等页面继承常亮或全屏状态。
   DisposableEffect(activity) {
+    val window = activity?.window
+    window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     onDispose {
-      val window = activity?.window ?: return@onDispose
+      window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+      if (window == null) {
+        return@onDispose
+      }
       WindowInsetsControllerCompat(window, window.decorView)
         .show(WindowInsetsCompat.Type.systemBars())
       activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
