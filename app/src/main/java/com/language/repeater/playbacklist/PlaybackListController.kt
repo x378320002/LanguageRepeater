@@ -161,6 +161,26 @@ class PlaybackListController(
     }
   }
 
+  /**
+   * 按给定顺序重写播放列表，供列表拖动排序使用。
+   *
+   * 只接受当前列表的合法排列：拖动期间若列表被并发增删，过期的顺序直接忽略，
+   * 由 Room 推送的新列表校正 UI，避免写坏顺序或重新插入已删除的条目。
+   */
+  suspend fun reorder(orderedIds: List<Long>) {
+    operationMutex.withLock {
+      val currentOrder = items.value.map { item -> item.id }
+      if (
+        orderedIds == currentOrder ||
+        orderedIds.size != currentOrder.size ||
+        orderedIds.toSet() != currentOrder.toSet()
+      ) {
+        return
+      }
+      repository.saveOrder(orderedIds)
+    }
+  }
+
   suspend fun handleMediaEnded(mediaId: Long) {
     operationMutex.withLock {
       if (player.state.value.currentMedia?.mediaId != mediaId) {

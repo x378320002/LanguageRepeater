@@ -149,6 +149,13 @@ class PlayerViewModel : ViewModel() {
     }
   }
 
+  /** 按拖动后的顺序重写播放列表，拖动结束时调用一次。 */
+  fun reorderItems(orderedIds: List<Long>) {
+    viewModelScope.launch {
+      playbackListController.reorder(orderedIds)
+    }
+  }
+
   // ---------- 定时关闭 ----------
 
   val sleepTimerRemaining = SleepTimerManager.remainingSeconds

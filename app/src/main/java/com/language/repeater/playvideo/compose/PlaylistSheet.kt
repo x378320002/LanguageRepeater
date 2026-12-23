@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -27,6 +28,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,7 +38,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -47,6 +51,8 @@ import com.language.repeater.R
 import com.language.repeater.db.VideoEntity
 import com.language.repeater.playbacklist.PlaybackMode
 import com.language.repeater.utils.TimeFormatUtil.formatDuration
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
 
 /**
  * Room PlaybackList 的 Compose 列表，所有交互都使用稳定 mediaId。
@@ -62,11 +68,35 @@ fun PlaylistSheet(
   onItemClick: (Long) -> Unit,
   onMoveToFirst: (Long) -> Unit,
   onDelete: (Long) -> Unit,
+  onReorder: (List<Long>) -> Unit,
   onDismiss: () -> Unit
 ) {
   val sheetState = rememberModalBottomSheetState()
   val screenHeight = LocalWindowInfo.current.containerDpSize.height
   val sheetHeight = screenHeight * 0.6f
+
+  // 拖动期间用本地顺序即时换位，避免每移动一格都写库；松手后再提交一次持久化。
+  // 非拖动状态下跟随 Room 推送的最新列表，并发增删后也能校正回来。
+  var displayList by remember { mutableStateOf(playlist) }
+  var dragging by remember { mutableStateOf(false) }
+  var pendingPlaylist by remember { mutableStateOf<List<VideoEntity>?>(null) }
+  LaunchedEffect(playlist) {
+    if (dragging) {
+      // 拖动期间列表被增删：先记下，松手后放弃这次拖动顺序，直接切到最新列表
+      pendingPlaylist = playlist
+    } else {
+      displayList = playlist
+      pendingPlaylist = null
+    }
+  }
+
+  val hapticFeedback = LocalHapticFeedback.current
+  val lazyListState = rememberLazyListState()
+  val reorderableListState = rememberReorderableLazyListState(lazyListState) { from, to ->
+    displayList = displayList.toMutableList().apply {
+      add(to.index, removeAt(from.index))
+    }
+  }
 
   ModalBottomSheet(
     onDismissRequest = onDismiss,
@@ -100,20 +130,45 @@ fun PlaylistSheet(
       }
     }
 
-    LazyColumn(modifier = Modifier.height(sheetHeight)) {
+    LazyColumn(
+      modifier = Modifier.height(sheetHeight),
+      state = lazyListState
+    ) {
       items(
-        items = playlist,
+        items = displayList,
         key = { item -> item.id }
       ) { item ->
         val mediaId = item.id
-        PlaylistItemRow(
-          item = item,
-          isCurrent = mediaId == currentMediaId,
-          isPlaying = isPlaying && mediaId == currentMediaId,
-          onClick = { onItemClick(mediaId) },
-          onMoveToFirst = { onMoveToFirst(mediaId) },
-          onDelete = { onDelete(mediaId) }
-        )
+        ReorderableItem(
+          state = reorderableListState,
+          key = mediaId
+        ) { isDragging ->
+          PlaylistItemRow(
+            item = item,
+            isCurrent = mediaId == currentMediaId,
+            isPlaying = isPlaying && mediaId == currentMediaId,
+            isDragging = isDragging,
+            dragHandleModifier = Modifier.longPressDraggableHandle(
+              onDragStarted = {
+                dragging = true
+                hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+              },
+              onDragStopped = {
+                dragging = false
+                val pending = pendingPlaylist
+                if (pending == null) {
+                  onReorder(displayList.map { row -> row.id })
+                } else {
+                  pendingPlaylist = null
+                  displayList = pending
+                }
+              }
+            ),
+            onClick = { onItemClick(mediaId) },
+            onMoveToFirst = { onMoveToFirst(mediaId) },
+            onDelete = { onDelete(mediaId) }
+          )
+        }
       }
     }
   }
@@ -124,6 +179,8 @@ private fun PlaylistItemRow(
   item: VideoEntity,
   isCurrent: Boolean,
   isPlaying: Boolean,
+  isDragging: Boolean,
+  dragHandleModifier: Modifier,
   onClick: () -> Unit,
   onMoveToFirst: () -> Unit,
   onDelete: () -> Unit
@@ -132,6 +189,13 @@ private fun PlaylistItemRow(
     modifier = Modifier
       .fillMaxWidth()
       .height(60.dp)
+      .background(
+        if (isDragging) {
+          MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+        } else {
+          Color.Transparent
+        }
+      )
       .drawBehind {
         if (isCurrent) {
           drawRoundRect(Color.Gray.copy(alpha = 0.1f))
@@ -140,7 +204,8 @@ private fun PlaylistItemRow(
       .padding(horizontal = 10.dp)
       .clickable(
         onClick = onClick
-      ),
+      )
+      .then(dragHandleModifier),
     verticalAlignment = Alignment.CenterVertically
   ) {
     CoverRegion(item, isCurrent, isPlaying)

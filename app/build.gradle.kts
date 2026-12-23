@@ -157,6 +157,7 @@ dependencies {
 
   implementation(libs.icons.tabler.outline.android)
   implementation(libs.icons.tabler.filled.android)
+  implementation(libs.reorderable)
 
   //firebase
   implementation(platform(libs.firebase.bom))
