@@ -27,6 +27,9 @@ interface PlaybackPlayer {
 
   fun setSubtitle(subtitleUri: String?)
 
+  /** 更新当前媒体的标题元数据，不重建播放链路，用于条目改名后即时同步。 */
+  fun updateTitle(title: String)
+
   /** 控制当前媒体字幕轨的渲染开关，与所选字幕配置（subtitleUri）互相独立。 */
   fun setSubtitleVisible(visible: Boolean)
 

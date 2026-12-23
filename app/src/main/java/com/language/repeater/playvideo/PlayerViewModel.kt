@@ -149,6 +149,13 @@ class PlayerViewModel : ViewModel() {
     }
   }
 
+  /** 修改条目在 app 内的显示名称。 */
+  fun renameItem(mediaId: Long, name: String) {
+    viewModelScope.launch {
+      playbackListController.rename(mediaId, name)
+    }
+  }
+
   /** 按拖动后的顺序重写播放列表，拖动结束时调用一次。 */
   fun reorderItems(orderedIds: List<Long>) {
     viewModelScope.launch {

@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -25,7 +26,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -68,12 +71,14 @@ fun PlaylistSheet(
   onItemClick: (Long) -> Unit,
   onMoveToFirst: (Long) -> Unit,
   onDelete: (Long) -> Unit,
+  onRename: (Long, String) -> Unit,
   onReorder: (List<Long>) -> Unit,
   onDismiss: () -> Unit
 ) {
   val sheetState = rememberModalBottomSheetState()
   val screenHeight = LocalWindowInfo.current.containerDpSize.height
   val sheetHeight = screenHeight * 0.6f
+  var renameTarget by remember { mutableStateOf<VideoEntity?>(null) }
 
   // 拖动期间用本地顺序即时换位，避免每移动一格都写库；松手后再提交一次持久化。
   // 非拖动状态下跟随 Room 推送的最新列表，并发增删后也能校正回来。
@@ -166,11 +171,23 @@ fun PlaylistSheet(
             ),
             onClick = { onItemClick(mediaId) },
             onMoveToFirst = { onMoveToFirst(mediaId) },
-            onDelete = { onDelete(mediaId) }
+            onDelete = { onDelete(mediaId) },
+            onRenameRequest = { renameTarget = item }
           )
         }
       }
     }
+  }
+
+  renameTarget?.let { target ->
+    RenameDialog(
+      initialName = target.name,
+      onConfirm = { newName ->
+        onRename(target.id, newName)
+        renameTarget = null
+      },
+      onDismiss = { renameTarget = null }
+    )
   }
 }
 
@@ -183,7 +200,8 @@ private fun PlaylistItemRow(
   dragHandleModifier: Modifier,
   onClick: () -> Unit,
   onMoveToFirst: () -> Unit,
-  onDelete: () -> Unit
+  onDelete: () -> Unit,
+  onRenameRequest: () -> Unit
 ) {
   Row(
     modifier = Modifier
@@ -231,7 +249,7 @@ private fun PlaylistItemRow(
       )
     }
 
-    MoreBtn(onMoveToFirst, onDelete)
+    MoreBtn(onMoveToFirst, onDelete, onRenameRequest)
   }
 }
 
@@ -290,7 +308,8 @@ private fun CoverRegion(
 @Composable
 private fun MoreBtn(
   onMoveToFirst: () -> Unit,
-  onDelete: () -> Unit
+  onDelete: () -> Unit,
+  onRename: () -> Unit
 ) {
   var showPop by remember { mutableStateOf(false) }
   Box {
@@ -329,6 +348,25 @@ private fun MoreBtn(
       DropdownMenuItem(
         text = {
           Text(
+            text = stringResource(R.string.playlist_item_rename),
+            style = MaterialTheme.typography.bodyMedium,
+          )
+        },
+        leadingIcon = {
+          Icon(
+            painter = painterResource(com.composables.icons.tabler.outline.R.drawable.tabler_ic_edit_outline),
+            contentDescription = stringResource(R.string.playlist_item_rename)
+          )
+        },
+        onClick = {
+          showPop = false
+          onRename()
+        }
+      )
+
+      DropdownMenuItem(
+        text = {
+          Text(
             text = stringResource(R.string.history_item_delete),
             style = MaterialTheme.typography.bodyMedium,
           )
@@ -343,4 +381,47 @@ private fun MoreBtn(
       )
     }
   }
+}
+
+@Composable
+private fun RenameDialog(
+  initialName: String,
+  onConfirm: (String) -> Unit,
+  onDismiss: () -> Unit
+) {
+  var text by remember(initialName) { mutableStateOf(initialName) }
+  val trimmed = text.trim()
+  val confirmEnabled = trimmed.isNotEmpty() && trimmed != initialName
+
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = {
+      Text(stringResource(R.string.playlist_item_rename))
+    },
+    text = {
+      OutlinedTextField(
+        value = text,
+        onValueChange = { newValue ->
+          text = newValue
+        },
+        label = {
+          Text(stringResource(R.string.rename_dialog_label))
+        },
+        singleLine = true
+      )
+    },
+    confirmButton = {
+      TextButton(
+        onClick = { onConfirm(trimmed) },
+        enabled = confirmEnabled
+      ) {
+        Text(stringResource(R.string.action_confirm))
+      }
+    },
+    dismissButton = {
+      TextButton(onClick = onDismiss) {
+        Text(stringResource(R.string.action_cancel))
+      }
+    }
+  )
 }

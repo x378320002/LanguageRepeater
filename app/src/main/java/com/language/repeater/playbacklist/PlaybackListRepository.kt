@@ -20,5 +20,7 @@ interface PlaybackListRepository {
 
   suspend fun saveOrder(order: List<Long>)
 
+  suspend fun rename(mediaId: Long, name: String)
+
   suspend fun remove(mediaId: Long)
 }

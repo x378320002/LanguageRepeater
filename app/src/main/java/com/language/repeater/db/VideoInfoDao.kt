@@ -28,6 +28,9 @@ interface VideoInfoDao {
   @Query("UPDATE video_info_table SET subUri = :subUri WHERE id = :videoId")
   suspend fun updateSubUri(videoId: Long, subUri: String?)
 
+  @Query("UPDATE video_info_table SET name = :name WHERE id = :mediaId")
+  suspend fun updateName(mediaId: Long, name: String)
+
   @Query("SELECT COUNT(*) FROM video_info_table WHERE subUri = :subUri")
   suspend fun countBySubUri(subUri: String): Int
 }

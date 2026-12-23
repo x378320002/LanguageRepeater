@@ -64,6 +64,10 @@ class RoomPlaybackListRepository(
     }
   }
 
+  override suspend fun rename(mediaId: Long, name: String) {
+    videoInfoDao.updateName(mediaId, name)
+  }
+
   override suspend fun remove(mediaId: Long) {
     videoInfoDao.deleteById(mediaId)
   }

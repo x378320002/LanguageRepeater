@@ -41,6 +41,8 @@
   <string name="subtitle_switched">已切换字幕</string>
 
   <string name="playlist_item_move_to_first">移到首位</string>
+  <string name="playlist_item_rename">重命名</string>
+  <string name="rename_dialog_label">名称</string>
 
   <string name="history_item_play">播放</string>
   <string name="history_item_play_next">下一个播放</string>

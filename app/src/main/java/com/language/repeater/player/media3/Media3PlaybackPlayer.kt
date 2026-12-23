@@ -301,6 +301,24 @@ class Media3PlaybackPlayer(
     updateState()
   }
 
+  override fun updateTitle(title: String) {
+    runOnPlayerThread {
+      val currentMedia = _state.value.currentMedia ?: return@runOnPlayerThread
+      if (currentMedia.title == title) {
+        return@runOnPlayerThread
+      }
+      val updatedMedia = currentMedia.copy(title = title)
+      // 只替换 MediaItem 的元数据，保留当前位置与播放态，通知栏标题也会随之刷新
+      if (exoPlayer.currentMediaItem != null) {
+        exoPlayer.replaceMediaItem(
+          exoPlayer.currentMediaItemIndex,
+          createMediaItem(updatedMedia)
+        )
+      }
+      _state.value = _state.value.copy(currentMedia = updatedMedia)
+    }
+  }
+
   override fun setSubtitleVisible(visible: Boolean) {
     runOnPlayerThread {
       // 字幕是否渲染由 Media3 的轨道选择参数控制，不动已选字幕配置本身

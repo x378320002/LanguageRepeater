@@ -181,6 +181,28 @@ class PlaybackListController(
     }
   }
 
+  /**
+   * 修改条目在 app 内的显示名称，不影响实际文件。
+   *
+   * 正在播放的条目同步更新播放器标题，避免列表已显示新名而顶部标题仍是旧名。
+   */
+  suspend fun rename(mediaId: Long, name: String) {
+    val trimmed = name.trim()
+    if (trimmed.isEmpty()) {
+      return
+    }
+    operationMutex.withLock {
+      val item = items.value.itemOf(mediaId) ?: return
+      if (item.name == trimmed) {
+        return
+      }
+      repository.rename(mediaId, trimmed)
+      if (player.state.value.currentMedia?.mediaId == mediaId) {
+        player.updateTitle(trimmed)
+      }
+    }
+  }
+
   suspend fun handleMediaEnded(mediaId: Long) {
     operationMutex.withLock {
       if (player.state.value.currentMedia?.mediaId != mediaId) {

@@ -239,6 +239,7 @@ fun PlayerPlaylistSheet(
       onItemClick = { mediaId -> viewModel.selectItem(mediaId) },
       onMoveToFirst = { mediaId -> viewModel.moveItemToFirst(mediaId) },
       onDelete = { mediaId -> viewModel.deleteItem(mediaId) },
+      onRename = { mediaId, name -> viewModel.renameItem(mediaId, name) },
       onReorder = { orderedIds -> viewModel.reorderItems(orderedIds) },
       onDismiss = onDismiss,
     )
